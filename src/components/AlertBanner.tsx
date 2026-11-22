@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ScanFace } from 'lucide-react'
 import type { AlertState } from '../cv/alertEngine'
 
 const TEXT = {
@@ -10,18 +10,33 @@ const TEXT = {
 export default function AlertBanner({ alert }: { alert: AlertState | null }) {
   if (alert?.drowsy) {
     return (
-      <div role="alert" className="flex items-center gap-2 rounded-lg bg-red-600 px-4 py-3 font-semibold animate-pulse">
-        <AlertTriangle size={20} />
-        DROWSINESS ALERT — {alert.reasons.map((r) => TEXT[r]).join(' · ')}
+      <div
+        role="alert"
+        data-alert="true"
+        className="brackets alert-glow flex items-center gap-3 rounded border border-alert bg-alert-bg px-4 py-3 text-alert-fg"
+      >
+        <AlertTriangle size={22} aria-hidden="true" className="shrink-0" />
+        <p className="font-display text-lg font-bold uppercase leading-tight tracking-wider">
+          Drowsiness alert
+          <span className="block font-mono text-xs font-medium normal-case tracking-normal">
+            {alert.reasons.map((r) => TEXT[r]).join(' · ')}
+          </span>
+        </p>
       </div>
     )
   }
+  const Icon = alert ? CheckCircle2 : ScanFace
   return (
-    <div className="flex items-center gap-2 rounded-lg bg-emerald-900/60 border border-emerald-700 px-4 py-3 text-emerald-200">
-      <CheckCircle2 size={20} />
-      {alert
-        ? `Alert · eyes closed ${alert.eyeClosedSec.toFixed(1)}s`
-        : 'Waiting for a face…'}
+    <div className="brackets flex items-center gap-3 rounded border border-line bg-surface px-4 py-3">
+      <Icon size={20} aria-hidden="true" className={`shrink-0 ${alert ? 'text-ok' : 'text-muted'}`} />
+      <p className="font-display text-base font-semibold uppercase tracking-wider">
+        {alert ? 'Driver attentive' : 'Waiting for a face'}
+        {alert && (
+          <span className="ml-3 font-mono text-xs font-normal normal-case tracking-normal text-muted">
+            eyes closed {alert.eyeClosedSec.toFixed(1)} s
+          </span>
+        )}
+      </p>
     </div>
   )
 }

@@ -1,5 +1,161 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
-body { margin: 0; font-family: Inter, system-ui, sans-serif; }
-input[type=range] { accent-color: #38bdf8; }
+
+/* ───────────── Design tokens (Cockpit HUD) ─────────────
+   Colours are "R G B" triplets so Tailwind can apply alpha: rgb(var(--c-accent) / 0.4).
+   Edit this block to re-skin the whole app, including the canvas overlay. */
+:root,
+:root[data-theme='dark'] {
+  --c-bg: 5 9 13;
+  --c-surface: 10 20 26;
+  --c-surface-2: 14 30 38;
+  --c-line: 18 72 90;
+  --c-line-strong: 0 150 175;
+  --c-fg: 214 245 255;
+  --c-muted: 138 178 192;
+  --c-accent: 0 229 255;
+  --c-on-accent: 3 24 29;
+  --c-ok: 57 255 136;
+  --c-warn: 255 191 36;
+  --c-alert: 255 59 92;
+  --c-alert-bg: 52 8 20;
+  --c-alert-fg: 255 214 222;
+
+  /* Canvas overlay (drawn on top of video, so bright in both themes) */
+  --c-mesh: 0 229 255;
+  --c-eye: 57 255 136;
+  --c-lips: 255 128 192;
+  --c-iris: 255 191 36;
+  --c-axis-x: 255 59 92;
+  --c-axis-y: 57 255 136;
+  --c-axis-z: 80 160 255;
+
+  --radius: 2px;
+  --glow: 0 0 0 1px rgb(var(--c-accent) / 0.18), 0 0 14px rgb(var(--c-accent) / 0.12);
+  --glow-alert: 0 0 0 1px rgb(var(--c-alert) / 0.6), 0 0 22px rgb(var(--c-alert) / 0.35);
+  --scanline: rgb(0 0 0 / 0.08);
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-display: 'Rajdhani', 'JetBrains Mono', system-ui, sans-serif;
+}
+
+:root[data-theme='light'] {
+  --c-bg: 226 237 242;
+  --c-surface: 255 255 255;
+  --c-surface-2: 236 245 249;
+  --c-line: 150 185 198;
+  --c-line-strong: 0 109 134;
+  --c-fg: 8 28 36;
+  --c-muted: 58 90 104;
+  --c-accent: 0 109 134;
+  --c-on-accent: 255 255 255;
+  --c-ok: 8 108 58;
+  --c-warn: 140 82 0;
+  --c-alert: 196 22 52;
+  --c-alert-bg: 255 228 233;
+  --c-alert-fg: 120 6 28;
+
+  --glow: 0 0 0 1px rgb(var(--c-accent) / 0.2), 0 1px 6px rgb(var(--c-accent) / 0.12);
+  --glow-alert: 0 0 0 1px rgb(var(--c-alert) / 0.7), 0 0 14px rgb(var(--c-alert) / 0.3);
+  --scanline: rgb(0 0 0 / 0.04);
+}
+
+@layer base {
+  html {
+    background: rgb(var(--c-bg));
+  }
+  body {
+    margin: 0;
+    background: rgb(var(--c-bg));
+    color: rgb(var(--c-fg));
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid rgb(var(--c-accent));
+    outline-offset: 2px;
+  }
+  input[type='range'] {
+    accent-color: rgb(var(--c-accent));
+    height: 1.25rem;
+  }
+  input[type='checkbox'] {
+    accent-color: rgb(var(--c-accent));
+    width: 1rem;
+    height: 1rem;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded border border-line bg-surface-2 px-3 py-1.5
+      text-xs font-medium uppercase tracking-wider text-fg transition-colors
+      hover:border-accent hover:text-accent;
+  }
+  .btn[aria-pressed='true'],
+  .btn[data-active='true'] {
+    @apply border-accent bg-accent text-on-accent hover:text-on-accent;
+  }
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-1.5 rounded border border-accent bg-accent px-3 py-2
+      text-xs font-semibold uppercase tracking-wider text-on-accent transition-opacity hover:opacity-90
+      disabled:opacity-60;
+  }
+  .pill {
+    @apply inline-flex items-center gap-1.5 rounded border px-2 py-0.5 text-[11px] font-medium uppercase tracking-widest;
+  }
+  .label-caps {
+    @apply font-display text-xs font-semibold uppercase tracking-[0.18em] text-muted;
+  }
+
+  /* Corner brackets around a box (video frame, alert banner) */
+  .brackets {
+    position: relative;
+  }
+  .brackets::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    pointer-events: none;
+    z-index: 2;
+    --b: rgb(var(--c-line-strong));
+    background:
+      linear-gradient(var(--b), var(--b)) top left / 18px 2px no-repeat,
+      linear-gradient(var(--b), var(--b)) top left / 2px 18px no-repeat,
+      linear-gradient(var(--b), var(--b)) top right / 18px 2px no-repeat,
+      linear-gradient(var(--b), var(--b)) top right / 2px 18px no-repeat,
+      linear-gradient(var(--b), var(--b)) bottom left / 18px 2px no-repeat,
+      linear-gradient(var(--b), var(--b)) bottom left / 2px 18px no-repeat,
+      linear-gradient(var(--b), var(--b)) bottom right / 18px 2px no-repeat,
+      linear-gradient(var(--b), var(--b)) bottom right / 2px 18px no-repeat;
+  }
+  .brackets[data-alert='true']::before {
+    --b: rgb(var(--c-alert));
+  }
+
+  /* Subtle scanline texture, static (no motion) */
+  .scanlines::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    background: repeating-linear-gradient(to bottom, var(--scanline) 0 1px, transparent 1px 3px);
+  }
+}
+
+@keyframes alert-glow {
+  0%,
+  100% {
+    box-shadow: var(--glow-alert);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgb(var(--c-alert) / 0.9), 0 0 34px rgb(var(--c-alert) / 0.55);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .alert-glow {
+    animation: alert-glow 1s ease-in-out infinite;
+  }
+}

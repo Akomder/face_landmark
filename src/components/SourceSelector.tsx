@@ -9,22 +9,20 @@ interface Props {
 }
 
 export default function SourceSelector({ kind, onWebcam, onSample, onFile }: Props) {
-  const btn = (active: boolean) =>
-    `inline-flex items-center gap-1 rounded px-3 py-1.5 text-sm ${active ? 'bg-sky-600' : 'bg-slate-800 hover:bg-slate-700'}`
   return (
-    <div className="flex flex-wrap gap-2">
-      <button className={btn(kind === 'webcam')} onClick={onWebcam}>
-        <Camera size={14} /> Webcam
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Video source">
+      <button type="button" className="btn" aria-pressed={kind === 'webcam'} onClick={onWebcam}>
+        <Camera size={14} aria-hidden="true" /> Webcam
       </button>
-      <button className={btn(kind === 'sample')} onClick={onSample}>
-        <Film size={14} /> Sample video
+      <button type="button" className="btn" aria-pressed={kind === 'sample'} onClick={onSample}>
+        <Film size={14} aria-hidden="true" /> Sample video
       </button>
-      <label className={`${btn(kind === 'file')} cursor-pointer`}>
-        <Upload size={14} /> Upload video
+      <label className="btn cursor-pointer focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent" data-active={kind === 'file'}>
+        <Upload size={14} aria-hidden="true" /> Upload video
         <input
           type="file"
           accept="video/*"
-          className="hidden"
+          className="sr-only"
           onChange={(e) => {
             const f = e.target.files?.[0]
             if (f) onFile(f)

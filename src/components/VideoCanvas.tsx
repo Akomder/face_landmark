@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { CONTOURS, TESS } from '../cv/faceLandmarker'
 import { LEFT_EYE, MOUTH, NOSE_TIP, RIGHT_EYE } from '../cv/metrics'
 import type { Pt } from '../cv/oneEuroFilter'
+import { color } from '../theme'
 import type { Frame, Layers, Settings } from '../types'
 
 interface Props {
@@ -40,28 +41,34 @@ export default function VideoCanvas(p: Props) {
         canvas.height = H
       }
       const ctx = canvas.getContext('2d')!
-      // Mirrored video
+      const k = W / 640 // scale line widths / fonts to the video resolution
+
       ctx.save()
       ctx.translate(W, 0)
       ctx.scale(-1, 1)
       ctx.drawImage(video, 0, 0, W, H)
       ctx.restore()
 
+      const label = (text: string, x: number, y: number, fill: string, size = 13) => {
+        ctx.font = `700 ${Math.round(size * k)}px 'JetBrains Mono', monospace`
+        ctx.lineWidth = 3 * k
+        ctx.strokeStyle = 'rgb(0 0 0 / 0.75)' // halo keeps text legible over any video
+        ctx.strokeText(text, x, y)
+        ctx.fillStyle = fill
+        ctx.fillText(text, x, y)
+      }
+
       const f = frameRef.current
       if (!f) {
-        ctx.fillStyle = 'rgba(0,0,0,0.5)'
-        ctx.fillRect(0, 0, W, 36)
-        ctx.fillStyle = '#fbbf24'
-        ctx.font = '16px sans-serif'
-        ctx.fillText('No face detected', 12, 24)
+        label('NO FACE DETECTED', 12 * k, 24 * k, color('warn'), 14)
         return
       }
       const lm: Pt[] = (settings.useFilter ? f.filt : f.raw) ?? []
       const X = (q: Pt) => (1 - q.x) * W
       const Y = (q: Pt) => q.y * H
-      const lw = Math.max(1, W / 640)
+      const lw = Math.max(1, k)
 
-      const strokeConns = (conns: Conn[], color: string, width: number) => {
+      const strokeConns = (conns: Conn[], stroke: string, width: number) => {
         ctx.beginPath()
         for (const c of conns) {
           const a = lm[c.start]
@@ -70,56 +77,54 @@ export default function VideoCanvas(p: Props) {
           ctx.moveTo(X(a), Y(a))
           ctx.lineTo(X(b), Y(b))
         }
-        ctx.strokeStyle = color
+        ctx.strokeStyle = stroke
         ctx.lineWidth = width
         ctx.stroke()
       }
 
-      if (layers.tessellation) strokeConns(TESS as Conn[], 'rgba(56,189,248,0.35)', lw * 0.6)
+      if (layers.tessellation) strokeConns(TESS as Conn[], color('mesh', 0.4), lw * 0.6)
 
       if (layers.contours) {
-        strokeConns(CONTOURS.leftEye as Conn[], '#34d399', lw * 1.6)
-        strokeConns(CONTOURS.rightEye as Conn[], '#34d399', lw * 1.6)
-        strokeConns(CONTOURS.lips as Conn[], '#f472b6', lw * 1.6)
-        strokeConns(CONTOURS.leftIris as Conn[], '#facc15', lw * 1.6)
-        strokeConns(CONTOURS.rightIris as Conn[], '#facc15', lw * 1.6)
+        strokeConns(CONTOURS.leftEye as Conn[], color('eye'), lw * 1.6)
+        strokeConns(CONTOURS.rightEye as Conn[], color('eye'), lw * 1.6)
+        strokeConns(CONTOURS.lips as Conn[], color('lips'), lw * 1.6)
+        strokeConns(CONTOURS.leftIris as Conn[], color('iris'), lw * 1.6)
+        strokeConns(CONTOURS.rightIris as Conn[], color('iris'), lw * 1.6)
       }
 
       if (layers.vectors) {
         const closed = f.avgEar < settings.earThreshold
-        const line = (a: number, b: number, color: string) => {
+        const line = (a: number, b: number, stroke: string) => {
           ctx.beginPath()
           ctx.moveTo(X(lm[a]), Y(lm[a]))
           ctx.lineTo(X(lm[b]), Y(lm[b]))
-          ctx.strokeStyle = color
-          ctx.lineWidth = lw * 1.5
+          ctx.strokeStyle = stroke
+          ctx.lineWidth = lw * 1.6
           ctx.stroke()
         }
-        const eyeCol = closed ? '#f87171' : '#a3e635'
+        const eyeCol = closed ? color('alert') : color('ok')
         for (const e of [LEFT_EYE, RIGHT_EYE]) {
           line(e[1], e[5], eyeCol)
           line(e[2], e[4], eyeCol)
-          line(e[0], e[3], '#e2e8f0')
+          line(e[0], e[3], color('fg', 0.9))
         }
-        line(MOUTH[0], MOUTH[1], f.mar > settings.marThreshold ? '#f87171' : '#f0abfc')
-        line(MOUTH[2], MOUTH[3], '#e2e8f0')
-        ctx.font = `${Math.round(14 * (W / 640))}px monospace`
-        ctx.fillStyle = eyeCol
+        const yawning = f.mar > settings.marThreshold
+        line(MOUTH[0], MOUTH[1], yawning ? color('alert') : color('lips'))
+        line(MOUTH[2], MOUTH[3], color('fg', 0.9))
         const lp = lm[LEFT_EYE[0]]
         const rp = lm[RIGHT_EYE[0]]
-        ctx.fillText(f.earR.toFixed(2), X(lp) - 4 * lw, Y(lp) - 14 * lw)
-        ctx.fillText(f.earL.toFixed(2), X(rp) - 30 * lw, Y(rp) - 14 * lw)
-        ctx.fillStyle = '#f0abfc'
+        label(f.earR.toFixed(2), X(lp) - 4 * k, Y(lp) - 14 * k, eyeCol, 12)
+        label(f.earL.toFixed(2), X(rp) - 30 * k, Y(rp) - 14 * k, eyeCol, 12)
         const mp = lm[MOUTH[1]]
-        ctx.fillText(`MAR ${f.mar.toFixed(2)}`, X(mp) - 30 * lw, Y(mp) + 40 * lw)
+        label(`MAR ${f.mar.toFixed(2)}`, X(mp) - 30 * k, Y(mp) + 40 * k, yawning ? color('alert') : color('lips'), 12)
       }
 
       if (settings.compare && f.raw && f.filt) {
-        const r = Math.max(1.2, lw * 1.4)
+        const r = Math.max(1.4, lw * 1.5)
         for (let i = 0; i < f.raw.length; i++) {
-          ctx.fillStyle = '#ef4444'
+          ctx.fillStyle = color('alert')
           ctx.fillRect(X(f.raw[i]) - r / 2, Y(f.raw[i]) - r / 2, r, r)
-          ctx.fillStyle = '#22c55e'
+          ctx.fillStyle = color('ok')
           ctx.fillRect(X(f.filt[i]) - r / 2, Y(f.filt[i]) - r / 2, r, r)
         }
       }
@@ -130,45 +135,39 @@ export default function VideoCanvas(p: Props) {
         const oy = Y(o)
         const len = W * 0.12
         const m = f.matrix
-        const axis = (col: number, color: string, label: string) => {
-          // column-major: column `col` = m[col*4 .. col*4+2]; screen: x mirrored, y flipped
+        const axis = (col: number, stroke: string, name: string) => {
           const dx = -m[col * 4] * len
           const dy = -m[col * 4 + 1] * len
           ctx.beginPath()
           ctx.moveTo(ox, oy)
           ctx.lineTo(ox + dx, oy + dy)
-          ctx.strokeStyle = color
+          ctx.strokeStyle = stroke
           ctx.lineWidth = lw * 3
           ctx.stroke()
-          ctx.fillStyle = color
-          ctx.font = `bold ${Math.round(14 * (W / 640))}px sans-serif`
-          ctx.fillText(label, ox + dx * 1.1, oy + dy * 1.1)
+          label(name, ox + dx * 1.1, oy + dy * 1.1, stroke, 14)
         }
-        axis(0, '#ef4444', 'X')
-        axis(1, '#22c55e', 'Y')
-        axis(2, '#3b82f6', 'Z')
+        axis(0, color('axis-x'), 'X')
+        axis(1, color('axis-y'), 'Y')
+        axis(2, color('axis-z'), 'Z')
       }
 
       if (inspector) {
         if (layers.indices) {
-          ctx.font = `${Math.round(10 * (W / 640))}px monospace`
-          ctx.fillStyle = '#fde68a'
-          for (const i of KEY_INDEX_SET) ctx.fillText(String(i), X(lm[i]) + 3, Y(lm[i]) - 3)
+          for (const i of KEY_INDEX_SET) label(String(i), X(lm[i]) + 3 * k, Y(lm[i]) - 3 * k, color('warn'), 9)
         }
-        const mark = (i: number, color: string) => {
+        const mark = (i: number, stroke: string, withCoords: boolean) => {
           const q = lm[i]
           if (!q) return
           ctx.beginPath()
           ctx.arc(X(q), Y(q), lw * 5, 0, Math.PI * 2)
-          ctx.strokeStyle = color
+          ctx.strokeStyle = stroke
           ctx.lineWidth = lw * 2
           ctx.stroke()
-          ctx.fillStyle = color
-          ctx.font = `bold ${Math.round(13 * (W / 640))}px monospace`
-          ctx.fillText(`#${i}`, X(q) + 10 * lw, Y(q) - 8 * lw)
+          const text = withCoords ? `#${i}  ${q.x.toFixed(3)}, ${q.y.toFixed(3)}, ${q.z.toFixed(3)}` : `#${i}`
+          label(text, X(q) + 10 * k, Y(q) - 8 * k, stroke, 12)
         }
-        pinned.forEach((i) => mark(i, '#38bdf8'))
-        if (hovered !== null) mark(hovered, '#fbbf24')
+        pinned.forEach((i) => mark(i, color('accent'), false))
+        if (hovered !== null) mark(hovered, color('warn'), true)
       }
     }
     raf = requestAnimationFrame(draw)
@@ -199,7 +198,8 @@ export default function VideoCanvas(p: Props) {
   return (
     <canvas
       ref={canvasRef}
-      className={`w-full h-auto rounded-lg bg-black ${p.inspector ? 'cursor-crosshair' : ''}`}
+      aria-label="Live video with facial landmark overlay"
+      className={`block h-auto w-full rounded bg-black ${p.inspector ? 'cursor-crosshair' : ''}`}
       onMouseMove={p.inspector ? (e) => p.onHover(nearest(e)) : undefined}
       onMouseLeave={p.inspector ? () => p.onHover(null) : undefined}
       onClick={
